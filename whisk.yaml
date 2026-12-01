@@ -2,6 +2,9 @@ whisk: 1
 name: status
 
 routes:
+  # Pages are never shown inside another site's frame, files keep their declared type, and other
+  # sites only see this app's origin as the referrer.
+  headers: { X-Frame-Options: DENY, X-Content-Type-Options: nosniff, Referrer-Policy: strict-origin-when-cross-origin }
   # The status page, incidents, history, feeds, JSON and subscribing are open to anyone. The
   # staff screens under /admin need a signed-in person from the business's team. /api/v1 checks
   # its own keys.

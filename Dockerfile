@@ -10,7 +10,7 @@ COPY src ./src
 RUN npm run build
 
 # Google's distroless Node image: Node and the libraries it needs, no shell or package manager.
-FROM gcr.io/distroless/nodejs24-debian13:nonroot
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121
 # The image starts node itself; on the PATH it also runs the migrate command from whisk.yaml.
 ENV PATH=/nodejs/bin:/usr/local/bin:/usr/bin:/bin
 ENV NODE_ENV=production

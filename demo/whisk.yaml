@@ -8,6 +8,7 @@ routes:
   # Not /api/**: scripts can't solve a challenge. The API still needs a key, which the guest can
   # make under Manage > Settings.
   challenge: ["/subscribe", "/subscribe/**", "/unsubscribe/**", "/demo/**", "/admin/**"]
+  headers: { X-Frame-Options: DENY, X-Content-Type-Options: nosniff, Referrer-Policy: strict-origin-when-cross-origin }
 
 health:
   path: /health

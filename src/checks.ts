@@ -1,7 +1,10 @@
 // Built-in monitoring, the effects: fetch each monitor's address, then write what monitor.ts
 // decided. The monitor function (functions.ts) runs this on a schedule; "Check now" runs it for
 // one component.
-import { lookup } from "node:dns/promises";
+import { lookup as dnsLookup, type LookupAddress } from "node:dns";
+import { get as httpGet } from "node:http";
+import { get as httpsGet } from "node:https";
+import { isIP } from "node:net";
 import { isOpen, maintenanceState, type Incident } from "./model.js";
 import { next, outcome, publicAddress, TIMEOUT_MS, type Monitor, type Probe } from "./monitor.js";
 import { announce } from "./notify.js";
@@ -12,20 +15,58 @@ const MAX_BODY = 1_000_000;
 const MAX_REDIRECTS = 5;
 const AT_ONCE = 8;
 
-// Every address the name resolves to must be public, on every hop, so a redirect or a DNS answer
-// can't point the monitor at the app's own network.
-const guard = async (u: URL) => {
-  const host = u.hostname.replace(/^\[|\]$/g, "");
-  const addrs = await lookup(host, { all: true, verbatim: true });
-  if (!addrs.length || !addrs.every((a) => publicAddress(a.address))) throw new Error("Address is not public");
-};
+const notPublic = () => new Error("Address is not public");
+
+type LookupCallback = (err: NodeJS.ErrnoException | null, address: string | LookupAddress[], family?: number) => void;
+
+// publicLookup is the lookup each connection dials with: every address the name resolves to must
+// be public, on every hop, and the socket connects to the address that was checked, so neither a
+// redirect nor a DNS answer that changes between a check and the call can point the monitor at
+// the app's own network.
+const publicLookup = (hostname: string, options: { all?: boolean }, cb: LookupCallback) =>
+  dnsLookup(hostname, { all: true, verbatim: true }, (err, addrs) => {
+    if (err) return cb(err, []);
+    if (!addrs.length || !addrs.every((a) => publicAddress(a.address))) return cb(notPublic(), []);
+    return options.all ? cb(null, addrs) : cb(null, addrs[0].address, addrs[0].family);
+  });
+
+type Answer = Readonly<{ status: number; location: string | null; body: string }>;
+
+// get makes one GET through publicLookup and reads at most MAX_BODY characters of the answer when
+// a keyword is wanted.
+const get = (u: URL, readBody: boolean, signal: AbortSignal): Promise<Answer> =>
+  new Promise((resolve, reject) => {
+    const host = u.hostname.replace(/^\[|\]$/g, "");
+    if (isIP(host) !== 0 && !publicAddress(host)) return reject(notPublic());
+    const send = u.protocol === "https:" ? httpsGet : httpGet;
+    const req = send(u, { signal, lookup: publicLookup, headers: { "user-agent": "Whisk status monitor", accept: "*/*" } }, (res) => {
+      const status = res.statusCode ?? 0;
+      const location = typeof res.headers.location === "string" ? res.headers.location : null;
+      if (!readBody) {
+        res.destroy();
+        return resolve({ status, location, body: "" });
+      }
+      res.setEncoding("utf8");
+      const chunks: string[] = [];
+      let size = 0;
+      res.on("data", (chunk: string) => {
+        chunks.push(chunk);
+        size += chunk.length;
+        if (size >= MAX_BODY) res.destroy();
+      });
+      res.on("close", () => resolve({ status, location, body: chunks.join("").slice(0, MAX_BODY) }));
+      res.on("error", reject);
+    });
+    req.on("error", reject);
+  });
 
 const reason = (err: unknown) => {
-  const e = err as { name?: string; message?: string; cause?: { code?: string } };
+  const e = err as { name?: string; message?: string; code?: string; cause?: { code?: string } };
+  const code = e.code ?? e.cause?.code ?? "";
   if (e.name === "TimeoutError" || e.name === "AbortError") return `No answer in ${TIMEOUT_MS / 1000} seconds`;
-  if (e.cause?.code === "ENOTFOUND" || (e as { code?: string }).code === "ENOTFOUND") return "Address not found";
-  if (e.cause?.code === "ECONNREFUSED") return "Connection refused";
-  if (e.cause?.code?.startsWith("CERT") || e.cause?.code?.includes("TLS") || e.cause?.code === "DEPTH_ZERO_SELF_SIGNED_CERT") return "Certificate problem";
+  if (code === "ENOTFOUND") return "Address not found";
+  if (code === "ECONNREFUSED") return "Connection refused";
+  if (code.startsWith("CERT") || code.includes("TLS") || code === "DEPTH_ZERO_SELF_SIGNED_CERT" || code === "UNABLE_TO_VERIFY_LEAF_SIGNATURE") return "Certificate problem";
   return (e.message ?? String(err)).slice(0, 200);
 };
 
@@ -36,18 +77,14 @@ export const probe = async (url: string, keyword: string): Promise<Probe> => {
   try {
     let u = new URL(url);
     for (let hop = 0; ; hop++) {
-      await guard(u);
-      const res = await fetch(u, { redirect: "manual", signal, headers: { "user-agent": "Whisk status monitor", accept: "*/*" } });
-      const location = res.headers.get("location");
-      if (res.status >= 300 && res.status < 400 && location && hop < MAX_REDIRECTS) {
-        await res.body?.cancel();
-        u = new URL(location, u);
-        if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error("Redirected away from the web");
+      if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error("Redirected away from the web");
+      const redirecting = (s: number) => s >= 300 && s < 400;
+      const res = await get(u, Boolean(keyword), signal);
+      if (redirecting(res.status) && res.location && hop < MAX_REDIRECTS) {
+        u = new URL(res.location, u);
         continue;
       }
-      const body = keyword ? (await res.text()).slice(0, MAX_BODY) : "";
-      if (!keyword) await res.body?.cancel();
-      return { status: res.status, ms: Math.round(performance.now() - started), body };
+      return { status: res.status, ms: Math.round(performance.now() - started), body: res.body };
     }
   } catch (err) {
     return { error: reason(err), ms: null };
