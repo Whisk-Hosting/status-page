@@ -1,4 +1,3 @@
-// The pages anyone can see: the status page, one incident, the history, and subscribing.
 import { html } from "hono/html";
 import {
   bannerLabel,
@@ -35,8 +34,6 @@ export type View = Readonly<{
 
 const when = (v: View, d: Date) => formatWhen(d, v.s.time_zone, v.now);
 const pct = (n: number | null) => (n === null ? "No data" : `${n.toFixed(n === 100 ? 0 : 2)} % uptime`);
-
-// ----- Pieces -----
 
 export const statusText = (s: Shown) => html`<span class="status-text s-${s}"><span class="dot"></span>${statusLabel[s]}</span>`;
 export const statePill = (i: Incident, now: Date) => {
@@ -105,7 +102,6 @@ const maintCard = (v: View, i: Incident) => {
 </article>`;
 };
 
-// A finished or past incident in a list: title in its color, last update, when.
 export const pastItem = (v: View, i: Incident) => {
   const last = (v.updates.get(i.id) ?? [])[0];
   const end = endedAt(i, v.now);
@@ -117,8 +113,6 @@ export const pastItem = (v: View, i: Incident) => {
   <small>${formatTime(start, v.s.time_zone)}${end ? html` to ${formatTime(end, v.s.time_zone)} · ${duration(end.getTime() - start.getTime())}` : html` · ${stateLabel[currentState(i, v.now)]}`}</small>
 </a>`;
 };
-
-// ----- The status page -----
 
 export type StatusPage = View &
   Readonly<{
@@ -150,8 +144,6 @@ ${p.sections.length ? html`<h2 class="section-title"><span>Components</span></h2
   )}
 </div>`;
 
-// ----- One incident -----
-
 export const incidentPage = (v: View & { i: Incident; manage?: string }) => {
   const ups = v.updates.get(v.i.id) ?? [];
   const c = v.i.kind === "maintenance" ? "maintenance" : v.i.impact;
@@ -181,8 +173,6 @@ export const incidentPage = (v: View & { i: Incident; manage?: string }) => {
 </div>`;
 };
 
-// ----- History -----
-
 export const historyPage = (v: View & { month: string; incidents: readonly Incident[]; prev?: string; next?: string }) => {
   const label = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${v.month}-15T00:00:00Z`));
   const byDay = [...new Set(v.incidents.map((i) => localDate(i.starts_at ?? i.created_at, v.s.time_zone)))];
@@ -203,8 +193,6 @@ export const historyPage = (v: View & { month: string; incidents: readonly Incid
     : html`<div class="empty">${icon.check}<div>No incidents</div></div>`}
 </div>`;
 };
-
-// ----- Subscribing -----
 
 export const subscribePage = (s: Settings, p: { error?: string; done?: string; email?: string }) => html`
 <p class="crumbs"><a href="/">${icon.back} Current status</a></p>

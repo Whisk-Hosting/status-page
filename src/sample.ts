@@ -1,6 +1,3 @@
-// The sample status page a new install starts with (and the live demo resets to each night): a
-// made-up online ordering business with three months of history, so every screen has something
-// to show.
 import type { Kind, State, Status } from "./model.js";
 
 export type SampleComponent = Readonly<{ key: string; name: string; description: string; group: string | null }>;
@@ -10,14 +7,10 @@ export type SampleIncident = Readonly<{
   title: string;
   impact: Status;
   components: readonly string[];
-  // When it started, and its updates as minutes after that.
   start: Date;
-  // Maintenance windows only.
   minutes?: number;
   updates: readonly SampleUpdate[];
 }>;
-// Sample monitors check example.com and example.org, which are reserved for examples and always
-// answer. Point them at your own services under Manage > Components.
 export type SampleMonitor = Readonly<{ key: string; url: string; keyword: string }>;
 export type SampleCheck = Readonly<{ at: Date; ms: number }>;
 export type Sample = Readonly<{
@@ -174,8 +167,6 @@ export const sample = (now: Date): Sample => ({
   subscribers: ["ana@example.com", "ben@example.com", "chloe@example.com", "dev@example.com", "emma@example.com", "frank@example.com"],
 });
 
-// The status changes an incident implies: its components take its impact when it starts and go
-// back to operational when it is resolved. Maintenance changes no stored status.
 export const impliedChanges = (i: SampleIncident, now: Date): readonly Readonly<{ key: string; status: Status; at: Date }>[] => {
   if (i.kind !== "incident") return [];
   const end = i.updates.find((u) => u.state === "resolved");
@@ -185,8 +176,6 @@ export const impliedChanges = (i: SampleIncident, now: Date): readonly Readonly<
   ]).filter((c) => c.at <= now);
 };
 
-// The last hour and a half of checks for a sample monitor, every three minutes, with response
-// times that wander a little, so the staff screen has something to show before the first run.
 export const sampleChecks = (now: Date, seed: number): readonly SampleCheck[] =>
   Array.from({ length: 30 }, (_, i) => ({
     at: new Date(now.getTime() - (i + 1) * 3 * 60_000),

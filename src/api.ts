@@ -1,6 +1,3 @@
-// /api/v1: for monitors, deploy scripts and other systems. Each call carries a key made under
-// Manage > Settings, as "Authorization: Bearer sp_...", X-Api-Key, Basic auth with the key as the
-// user name, or ?token= (model.ts keyFrom). Errors are {"error": {code, message, fix}}.
 import { Hono, type Context } from "hono";
 import { newIncident, newUpdate } from "./forms.js";
 import { currentState, isStatus, keyFrom, statusLabel, type Component, type Incident } from "./model.js";
@@ -35,7 +32,6 @@ const incidentJson = (i: Incident, now: Date) => ({
   created_at: i.created_at,
 });
 
-// The JSON body as form-like fields, so the API and the pages share one reading of them.
 const fields = async (c: Context) => {
   const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
   const ids = Array.isArray(b.component_ids) ? b.component_ids.map(Number) : [];

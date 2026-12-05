@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-// checks.ts reaches the database through store.ts, which needs an address to load; the probe
-// itself never touches it.
 process.env.DATABASE_URL ??= "postgres://test@127.0.0.1:1/test";
 const { probe } = await import("../src/checks.js");
 

@@ -1,12 +1,5 @@
-// Every decision the status page makes, as functions over plain, read-only data: what a component
-// shows, what the banner says, what state a maintenance window is in, and the uptime bars. Nothing
-// here touches the database, the clock or the network; callers pass `now`.
 import { createHash } from "node:crypto";
 
-// ----- Statuses -----
-
-// What staff set on a component. Maintenance is never set by hand: a component shows it while a
-// maintenance window that names it is in progress.
 export const STATUSES = ["operational", "degraded", "partial", "major"] as const;
 export type Status = (typeof STATUSES)[number];
 export type Shown = Status | "maintenance";
@@ -19,7 +12,6 @@ export const statusLabel: Readonly<Record<Shown, string>> = {
   maintenance: "Under maintenance",
 };
 
-// The banner at the top of the page, in the words every status page uses.
 export const bannerLabel: Readonly<Record<Shown, string>> = {
   operational: "All systems operational",
   degraded: "Degraded performance",
@@ -33,8 +25,6 @@ const rank: Readonly<Record<Shown, number>> = { operational: 0, maintenance: 1, 
 export const isStatus = (v: unknown): v is Status => typeof v === "string" && (STATUSES as readonly string[]).includes(v);
 
 export const worst = <T extends Shown>(xs: readonly T[], fallback: T): T => xs.reduce((a, b) => (rank[b] > rank[a] ? b : a), fallback);
-
-// ----- Incidents and maintenance -----
 
 export const INCIDENT_STATES = ["investigating", "identified", "monitoring", "resolved"] as const;
 export const MAINTENANCE_STATES = ["scheduled", "in_progress", "completed"] as const;
@@ -71,9 +61,6 @@ export type Incident = Readonly<{
 
 export type Update = Readonly<{ id: number; incident_id: number; state: State; body: string; at: Date; author: string }>;
 
-// A maintenance window's state follows its times: scheduled before it starts, in progress until
-// it ends, completed after, or completed early when someone finished it. Nothing has to run on a
-// timer to move it along.
 export const maintenanceState = (m: Pick<Incident, "starts_at" | "ends_at" | "resolved_at">, now: Date): MaintenanceState =>
   m.resolved_at && m.resolved_at <= now
     ? "completed"
@@ -92,14 +79,10 @@ export const isOpen = (i: Incident, now: Date) => {
 
 export const isActive = (i: Incident, now: Date) => isOpen(i, now) && currentState(i, now) !== "scheduled";
 
-// When an incident or window ended, for the history.
 export const endedAt = (i: Incident, now: Date): Date | null =>
   isOpen(i, now) ? null : i.kind === "maintenance" ? (i.resolved_at && (!i.ends_at || i.resolved_at < i.ends_at) ? i.resolved_at : i.ends_at) : i.resolved_at;
 
-// An incident's impact only grows while it is open: the worst status any of its updates set.
 export const nextImpact = (current: Status, set: readonly Status[]): Status => worst(set, current);
-
-// ----- What the page shows -----
 
 export type Component = Readonly<{
   id: number;
@@ -122,7 +105,6 @@ export const overall = (shown: readonly Shown[]): Shown => worst(shown, "operati
 
 export type Section = Readonly<{ group: Group | null; components: readonly Component[] }>;
 
-// Components in their groups, in order. Ungrouped components come first, each on its own.
 export const sections = (groups: readonly Group[], components: readonly Component[]): readonly Section[] => {
   const byPos = <T extends { position: number; id: number }>(xs: readonly T[]) => [...xs].sort((a, b) => a.position - b.position || a.id - b.id);
   const loose = byPos(components.filter((c) => c.group_id === null || !groups.some((g) => g.id === c.group_id)));
@@ -134,12 +116,8 @@ export const sections = (groups: readonly Group[], components: readonly Componen
   ];
 };
 
-// The status of a group is the worst of its components.
 export const sectionStatus = (s: Section, shown: (c: Component) => Shown): Shown => overall(s.components.map(shown));
 
-// ----- Time zones -----
-
-// Calendar dates in the page's time zone, as "YYYY-MM-DD".
 export const localDate = (d: Date, tz: string): string => {
   const p = Object.fromEntries(
     new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(d).map((x) => [x.type, x.value]),
@@ -147,7 +125,6 @@ export const localDate = (d: Date, tz: string): string => {
   return `${p.year}-${p.month}-${p.day}`;
 };
 
-// How far the zone is ahead of UTC at an instant, in milliseconds.
 const offsetAt = (d: Date, tz: string): number => {
   const p = Object.fromEntries(
     new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" })
@@ -158,7 +135,6 @@ const offsetAt = (d: Date, tz: string): number => {
   return asUtc - Math.floor(d.getTime() / 1000) * 1000;
 };
 
-// The instant a local wall-clock time happens in a zone ("2026-10-09", "14:30").
 export const zonedTime = (date: string, time: string, tz: string): Date => {
   const [y, m, d] = date.split("-").map(Number);
   const [hh, mm] = time.split(":").map(Number);
@@ -181,17 +157,12 @@ export const isTimeZone = (tz: string) => {
   }
 };
 
-// ----- Uptime -----
-
 export type Change = Readonly<{ status: Status; at: Date }>;
 
-// How much of a status counts as down time: all of a major outage and 30 % of a partial outage,
-// as Atlassian Statuspage counts it. Degraded performance and maintenance count as up.
 const downWeight: Readonly<Record<Status, number>> = { operational: 0, degraded: 0, partial: 0.3, major: 1 };
 
 type Span = Readonly<{ status: Status; from: number; to: number }>;
 
-// The component's history as spans of one status each, from when it was added until now.
 const spans = (created: Date, changes: readonly Change[], now: Date): readonly Span[] => {
   const points = [{ status: "operational" as Status, at: created }, ...[...changes].filter((c) => c.at >= created).sort((a, b) => a.at.getTime() - b.at.getTime())];
   return points.map((p, i) => ({ status: p.status, from: p.at.getTime(), to: i + 1 < points.length ? points[i + 1].at.getTime() : now.getTime() })).filter((s) => s.to > s.from);
@@ -199,14 +170,11 @@ const spans = (created: Date, changes: readonly Change[], now: Date): readonly S
 
 export type Day = Readonly<{
   date: string;
-  // null before the component existed.
   uptime: number | null;
   worst: Status | null;
-  // Incidents that touched this component on this day.
   incidents: readonly Readonly<{ id: number; title: string; impact: Status }>[];
 }>;
 
-// One bar per day for the last `days` days in the page's time zone, today last.
 export const uptimeDays = (
   c: Pick<Component, "id" | "created_at">,
   changes: readonly Change[],
@@ -234,16 +202,11 @@ export const uptimeDays = (
   });
 };
 
-// Uptime over the days shown, weighting each day the same, as a percentage with two decimals.
 export const uptimePercent = (ds: readonly Day[]): number | null => {
   const known = ds.filter((d) => d.uptime !== null);
   return known.length === 0 ? null : Math.floor((known.reduce((a, d) => a + (d.uptime ?? 0), 0) / known.length) * 10000) / 100;
 };
 
-// ----- Statuspage-compatible JSON -----
-
-// Many tools and widgets read Atlassian Statuspage's public /api/v2 files; the same shapes here
-// let them read this page too.
 const indicators = { operational: "none", degraded: "minor", partial: "major", major: "critical", maintenance: "maintenance" } as const;
 export const indicator = (s: Shown) => indicators[s];
 
@@ -252,10 +215,6 @@ export const statuspageComponentStatus = (s: Shown) =>
 
 export const statuspageImpact = (s: Status) => ({ operational: "none", degraded: "minor", partial: "major", major: "critical" })[s];
 
-// ----- Input -----
-
-// keyFrom reads the API key a request carries: Authorization: Bearer <key>, Basic auth with the
-// key as the user name, X-Api-Key, or ?token=. The first one present wins.
 export const keyFrom = (header: (name: string) => string | undefined, token?: string): string => {
   const auth = (header("authorization") ?? "").trim();
   const bearer = /^bearer\s+(.+)$/i.exec(auth)?.[1];
@@ -271,7 +230,6 @@ export const cleanEmail = (v: unknown): string | null => {
   return s.length <= 254 && /^[^\s@<>()",;]+@[^\s@<>()",;]+\.[^\s@<>()",;]{2,}$/.test(s) ? s : null;
 };
 
-// A web address someone typed, kept only when it is http(s).
 export const cleanUrl = (v: unknown): string => {
   const s = typeof v === "string" ? v.trim().slice(0, 500) : "";
   if (!s) return "";
@@ -285,15 +243,12 @@ export const cleanUrl = (v: unknown): string => {
 
 export const hashKey = (key: string) => createHash("sha256").update(key).digest("hex");
 
-// Moving an item up or down a list: the new order of ids.
 export const move = (ids: readonly number[], id: number, dir: -1 | 1): readonly number[] => {
   const i = ids.indexOf(id);
   const j = i + dir;
   if (i < 0 || j < 0 || j >= ids.length) return ids;
   return ids.map((x, k) => (k === i ? ids[j] : k === j ? ids[i] : x));
 };
-
-// ----- Words for times, in the page's time zone -----
 
 export const formatTime = (d: Date, tz: string) =>
   new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit", hour12: true }).format(d).replace(/\s?([ap])\.?m\.?/i, (_, x: string) => ` ${x.toLowerCase()}m`);
@@ -307,7 +262,6 @@ export const zoneName = (d: Date, tz: string) =>
 export const formatWhen = (d: Date, tz: string, now: Date) =>
   `${localDate(d, tz) === localDate(now, tz) ? "Today" : formatDay(d, tz, localDate(d, tz).slice(0, 4) !== localDate(now, tz).slice(0, 4))}, ${formatTime(d, tz)} ${zoneName(d, tz)}`;
 
-// "52 minutes", "3 hours 10 minutes", "2 days".
 export const duration = (ms: number) => {
   const m = Math.max(1, Math.round(ms / 60_000));
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;

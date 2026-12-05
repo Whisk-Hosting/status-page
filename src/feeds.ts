@@ -1,5 +1,3 @@
-// The machine-readable faces of the page: an Atom feed, a status badge, and JSON in the shape
-// of Atlassian Statuspage's public API so tools that read Statuspage read this too.
 import {
   bannerLabel,
   currentState,
@@ -48,7 +46,6 @@ ${entries.join("\n")}
 
 const color: Readonly<Record<Shown, string>> = { operational: "#1f9d55", degraded: "#b8890a", partial: "#d9650f", major: "#d22f3f", maintenance: "#2f6fe0" };
 
-// A small "status | All systems operational" badge for a README or a website footer.
 export const badge = (s: Shown) => {
   const left = "status";
   const right = bannerLabel[s];

@@ -1,5 +1,3 @@
-// The staff screens under /admin: what is happening now, incidents and maintenance, components,
-// subscribers and settings. Plain labels and fields; the status page itself is the preview.
 import { html } from "hono/html";
 import {
   currentState,
@@ -51,8 +49,6 @@ const incidentRow = (s: Settings, i: Incident, now: Date, names: ReadonlyMap<num
   ${statePill(i, now)}
 </li>`;
 
-// ----- Now -----
-
 export const overview = (p: {
   s: Settings;
   now: Date;
@@ -95,8 +91,6 @@ ${notice(p.flash)}
   </section>
 </div>`;
 
-// ----- Incidents -----
-
 export const incidentList = (p: { s: Settings; now: Date; flash?: string; admin: boolean; incidents: readonly Incident[]; names: ReadonlyMap<number, string>; page: number; more: boolean }) => html`
 ${tabs("incidents", p.admin)}
 ${notice(p.flash)}
@@ -109,7 +103,6 @@ ${notice(p.flash)}
   ${p.more ? html`<a class="btn small" href="/admin/incidents?page=${p.page + 1}">Older ${icon.chevron}</a>` : ""}
 </div>`;
 
-// The components picker: check what is affected and say how badly.
 const picker = (sections: readonly Section[], picked: ReadonlySet<number>, statusOf: (c: Component) => Status, withStatus: boolean) =>
   sections.length
     ? html`<div class="pick">${sections.map(
@@ -241,13 +234,8 @@ ${notice(p.flash)}${notice(p.error, "error")}
 </div>`;
 };
 
-// ----- Components -----
-
-// ----- Monitors -----
-
 const monitorClass = { up: "s-operational", slow: "s-degraded", down: "s-major" } as const;
 
-// The last checks, oldest first, as bars as tall as the answer was slow; failures in red.
 const checkBars = (cs: readonly Check[]) => {
   const top = Math.max(500, ...cs.map((c) => c.ms ?? 0));
   return html`<div class="checks" aria-hidden="true">${[...cs].reverse().map(
@@ -255,7 +243,6 @@ const checkBars = (cs: readonly Check[]) => {
   )}</div>`;
 };
 
-// One line under a monitored component: Up · 182 ms · 99.8 % · checked at 3:12 pm.
 const monitorLine = (m: Monitor, cs: readonly Check[], tz: string, now: Date) => {
   const last = cs[0];
   const avg = averageMs(cs);
@@ -370,8 +357,6 @@ ${notice(p.flash)}${notice(p.error, "error")}
 </div>`;
 };
 
-// ----- Subscribers -----
-
 export const subscribersPage = (p: {
   s: Settings;
   now: Date;
@@ -413,8 +398,6 @@ ${notice(p.flash)}
       : empty(icon.mail, "No emails yet")}
   </aside>
 </div>`;
-
-// ----- Settings -----
 
 export const settingsPage = (p: { s: Settings; flash?: string; error?: string; keys: readonly ApiKey[]; newKey?: string; zones: readonly string[]; demo: boolean; uploads: boolean; base: string; now: Date }) => html`
 ${tabs("settings", true)}

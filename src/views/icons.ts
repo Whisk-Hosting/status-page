@@ -1,4 +1,3 @@
-// Small line icons on a 24px grid, drawn with currentColor so they follow the text.
 import { raw } from "hono/html";
 
 const svg = (d: string) =>
@@ -41,5 +40,4 @@ export const icon = {
 
 import type { Shown } from "../model.js";
 
-// The mark for each status: a checkmark when all is well, a wrench for maintenance, a warning otherwise.
 export const statusIcon = (s: Shown) => (s === "operational" ? icon.check : s === "maintenance" ? icon.wrench : s === "degraded" ? icon.minus : icon.alert);

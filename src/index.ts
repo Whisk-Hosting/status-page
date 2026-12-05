@@ -20,7 +20,6 @@ if (process.env.SENTRY_DSN) {
 
 const app = new Hono();
 
-// Every request: one JSON log line with the request id.
 app.use("*", async (c, next) => {
   const started = Date.now();
   await next();
@@ -43,7 +42,6 @@ const asset = (body: string, type: string) => (c: import("hono").Context) => {
 app.get("/assets/app.css", asset(css, "text/css; charset=utf-8"));
 app.get("/assets/app.js", asset(js, "text/javascript; charset=utf-8"));
 
-// Fonts ship with the app (OFL), so pages ask nothing of anyone else.
 const fontDir = new URL("./fonts/", import.meta.url);
 const fonts = new Map<string, Uint8Array>();
 app.get("/assets/fonts/:file", async (c) => {
@@ -56,7 +54,6 @@ app.get("/assets/fonts/:file", async (c) => {
   return c.body(font as Uint8Array<ArrayBuffer>, 200, { "content-type": "font/woff2" });
 });
 
-// Function runs arrive here from the platform with the service identity (queue.endpoint).
 const inngestHandler = inngestServe({ client: inngest, functions });
 app.on(["GET", "POST", "PUT"], "/.whisk/inngest", (c) => inngestHandler(c));
 
@@ -82,7 +79,6 @@ app.onError(async (err, c) => {
 
 const server = nodeServe({ fetch: app.fetch, port: Number(env("PORT", "8080")), hostname: "0.0.0.0" }, (info) => log.info({ port: info.port }, "listening"));
 
-// SIGTERM: stop accepting, finish in-flight requests, close the pool, exit within the grace period.
 const shutdown = () => {
   log.info("shutting down");
   server.close(async () => {

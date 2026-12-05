@@ -1,5 +1,3 @@
-// The browser script, served once at /assets/app.js. Pages work without it except for the bot
-// challenge; it adds the uptime tooltips, confirmations, copy buttons and the logo upload.
 export const js = String.raw`
 (() => {
   const $ = (s, el = document) => el.querySelector(s);

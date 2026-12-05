@@ -1,5 +1,3 @@
-// The emails: a confirmation for new subscribers and one per incident or maintenance update.
-// Short and plain, one button, an unsubscribe link in every update.
 import { html, raw } from "hono/html";
 import { isColor, stateLabel, statusLabel, type Incident, type Update } from "./model.js";
 import type { Settings } from "./store.js";

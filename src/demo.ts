@@ -1,9 +1,3 @@
-// The live demo, all in one place (see demo/whisk.yaml). With DEMO=1, a visitor who presses
-// "Look around" gets a guest cookie and is treated as a member of the team, emails are recorded
-// and never sent, the guest can make API keys to try the API on the sample, and everything resets
-// to the sample every night, keys included. Without DEMO=1 none of this
-// does anything: the routes answer 404 and the cookie is ignored. A copy can delete this file and
-// the few lines that import it.
 import type { Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { sql } from "./db.js";
@@ -25,8 +19,6 @@ const guest: Identity = {
   requestId: "",
 };
 
-// withGuest is applied by the app's own identity wrapper and nowhere else. A real signed-in team
-// member always wins over the cookie.
 export const withGuest = (c: Context, id: Identity): Identity =>
   demoOn() && id.audience !== "team" && hasGuestCookie(c) ? { ...guest, requestId: id.requestId } : id;
 
@@ -45,8 +37,6 @@ export const demoRoutes = (app: Hono) => {
   });
 };
 
-// Every night: empty the app's own tables and write the sample again, the same one a first
-// install gets. Nothing is selected by name.
 const TABLES = ["checks", "monitors", "emails", "api_keys", "subscribers", "incident_updates", "incident_components", "incidents", "status_changes", "components", "component_groups"];
 
 export const resetDemo = async (now = new Date()) =>

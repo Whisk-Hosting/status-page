@@ -1,14 +1,9 @@
-// The database, one small query per function. Rows come back as the read-only shapes in
-// model.ts; decisions about them live there, not here.
 import { randomBytes } from "node:crypto";
 import { sql, type Tx } from "./db.js";
 import type { Check, Monitor, MonitorInput } from "./monitor.js";
 import { hashKey, type Change, type Component, type Group, type Incident, type Kind, type State, type Status, type Update } from "./model.js";
 
 export { sql };
-
-
-// ----- Settings -----
 
 export type Settings = Readonly<{
   name: string;
@@ -29,8 +24,6 @@ export const saveSettings = async (s: Partial<Settings>) => {
   const cols = Object.keys(s) as (keyof Settings)[];
   if (cols.length) await sql`update settings set ${sql(s as Record<string, string | null>, ...cols)}, updated_at = now() where id = 1`;
 };
-
-// ----- Components and groups -----
 
 export const groups = () => sql<Group[]>`select id, name, position from component_groups order by position, id`;
 
@@ -56,11 +49,9 @@ export const editComponent = (id: number, c: { name: string; description: string
 
 export const deleteComponent = (id: number) => sql`delete from components where id = ${id}`;
 
-// reorder writes a new order for a list of ids (components or groups).
 export const reorder = (table: "components" | "component_groups", ids: readonly number[]) =>
   sql.begin((tx) => ids.map((id, i) => tx`update ${tx(table)} set position = ${i + 1} where id = ${id}`));
 
-// setStatuses changes component statuses and records each real change for the uptime history.
 export const setStatuses = async (q: Tx, changes: ReadonlyMap<number, Status>) => {
   for (const [id, status] of changes) {
     const done = await q`update components set status = ${status} where id = ${id} and status <> ${status} returning id`;
@@ -69,7 +60,6 @@ export const setStatuses = async (q: Tx, changes: ReadonlyMap<number, Status>) =
 };
 
 export const changesSince = async (from: Date): Promise<ReadonlyMap<number, readonly Change[]>> => {
-  // The change just before the window too, so the window starts in the right status.
   const rows = await sql<(Change & { component_id: number })[]>`
     select component_id, status, at from status_changes where at >= ${from}
     union all
@@ -77,12 +67,9 @@ export const changesSince = async (from: Date): Promise<ReadonlyMap<number, read
   return rows.reduce((m, r) => m.set(r.component_id, [...(m.get(r.component_id) ?? []), { status: r.status, at: r.at }]), new Map<number, readonly Change[]>());
 };
 
-// ----- Incidents and maintenance -----
-
 const incidentCols = sql`i.id, i.kind, i.title, i.impact, i.state, i.starts_at, i.ends_at, i.resolved_at, i.created_at,
   coalesce((select array_agg(component_id order by component_id) from incident_components where incident_id = i.id), '{}') as component_ids`;
 
-// Open incidents, maintenance not yet finished, and everything since `since`.
 export const incidentsSince = (since: Date) =>
   sql<Incident[]>`select ${incidentCols} from incidents i
     where i.created_at >= ${since} or i.resolved_at is null or i.resolved_at >= ${since} or i.ends_at >= ${since}
@@ -123,8 +110,6 @@ export type NewIncident = Readonly<{
   author: string;
 }>;
 
-// createIncident opens an incident (or schedules maintenance) with its first update, and sets
-// the statuses of the components it names, all at once. Answers the ids.
 export const createIncident = (n: NewIncident) => sql.begin((tx) => insertIncident(tx, n));
 
 export const insertIncident = async (tx: Tx, n: NewIncident) => {
@@ -144,7 +129,6 @@ export type NewUpdate = Readonly<{
   notify: boolean;
   author: string;
   statuses: ReadonlyMap<number, Status>;
-  // Set when this update closes the incident or finishes the window.
   closes: boolean;
 }>;
 
@@ -168,11 +152,8 @@ export const editIncident = (id: number, e: { title: string; component_ids: read
 export const deleteIncident = (id: number) => sql`delete from incidents where id = ${id}`;
 export const editUpdateBody = (id: number, body: string) => sql`update incident_updates set body = ${body} where id = ${id}`;
 
-// ----- Subscribers -----
-
 export type Subscriber = Readonly<{ id: number; email: string; token: string; confirmed_at: Date | null; created_at: Date }>;
 
-// subscribe adds an address, or answers the existing one so its confirmation can be sent again.
 export const subscribe = async (email: string): Promise<Subscriber> => {
   const token = randomBytes(24).toString("base64url");
   const [s] = await sql<Subscriber[]>`insert into subscribers (email, token) values (${email}, ${token})
@@ -194,18 +175,14 @@ export const subscriberCounts = async () =>
 
 export const allConfirmed = () => sql<{ email: string; confirmed_at: Date }[]>`select email, confirmed_at from subscribers where confirmed_at is not null order by created_at`;
 
-// Addresses that never confirmed within a week are dropped, by id.
 export const dropUnconfirmed = async (olderThan: Date) => {
   const old = await sql<{ id: number }[]>`select id from subscribers where confirmed_at is null and created_at < ${olderThan}`;
   if (old.length) await sql`delete from subscribers where id in ${sql(old.map((o) => o.id))}`;
   return old.length;
 };
 
-// ----- Email -----
-
 export type EmailRow = Readonly<{ id: number; kind: string; update_id: number | null; subscriber_id: number | null; to_email: string; subject: string; status: string; error: string }>;
 
-// queueUpdateEmails writes one email per confirmed subscriber for an update. Safe to run twice.
 export const queueUpdateEmails = async (updateId: number, subject: string) =>
   (
     await sql`insert into emails (kind, update_id, subscriber_id, to_email, subject)
@@ -225,7 +202,6 @@ export const recordEmail = async (e: { kind: string; to_email: string; subject: 
 export const markEmail = (id: number, status: string, error = "") =>
   sql`update emails set status = ${status}, error = ${error}, sent_at = case when ${status} = 'sent' then now() else sent_at end where id = ${id}`;
 
-// How each update's emails went, for the staff timeline.
 export const emailTotals = async (updateIds: readonly number[]): Promise<ReadonlyMap<number, Readonly<Record<string, number>>>> => {
   if (updateIds.length === 0) return new Map();
   const rows = await sql<{ update_id: number; status: string; n: number }[]>`select update_id, status, count(*)::int as n from emails where update_id in ${sql(updateIds)} group by 1, 2`;
@@ -234,8 +210,6 @@ export const emailTotals = async (updateIds: readonly number[]): Promise<Readonl
 
 export const recentEmails = (limit: number) =>
   sql<(EmailRow & { created_at: Date })[]>`select id, kind, update_id, subscriber_id, to_email, subject, status, error, created_at from emails order by id desc limit ${limit}`;
-
-// ----- API keys -----
 
 export type ApiKey = Readonly<{ id: number; name: string; prefix: string; created_by: string; created_at: Date; last_used_at: Date | null; revoked_at: Date | null }>;
 
@@ -253,14 +227,11 @@ export const keyFor = async (key: string) => {
   return k;
 };
 
-// ----- Monitors -----
-
 const monitorCols = sql`component_id, url, keyword, slow_ms, open_incidents, paused, state, fails, since, checked_at, incident_id`;
 
 export const monitors = () => sql<Monitor[]>`select ${monitorCols} from monitors order by component_id`;
 export const monitorFor = async (componentId: number) => (await sql<Monitor[]>`select ${monitorCols} from monitors where component_id = ${componentId}`)[0];
 
-// saveMonitor adds or changes a component's monitor. A new address starts afresh.
 export const saveMonitor = (componentId: number, m: MonitorInput) =>
   sql`insert into monitors (component_id, url, keyword, slow_ms, open_incidents, paused)
     values (${componentId}, ${m.url}, ${m.keyword}, ${m.slow_ms}, ${m.open_incidents}, ${m.paused})
@@ -270,7 +241,6 @@ export const saveMonitor = (componentId: number, m: MonitorInput) =>
 
 export const deleteMonitor = (componentId: number) => sql`delete from monitors where component_id = ${componentId}`;
 
-// The latest checks of each component, newest first.
 export const recentChecks = async (perComponent: number): Promise<ReadonlyMap<number, readonly Check[]>> => {
   const rows = await sql<(Check & { component_id: number })[]>`
     select component_id, at, ok, ms, error from (
@@ -279,5 +249,4 @@ export const recentChecks = async (perComponent: number): Promise<ReadonlyMap<nu
   return rows.reduce((m, r) => m.set(r.component_id, [...(m.get(r.component_id) ?? []), { at: r.at, ok: r.ok, ms: r.ms, error: r.error }]), new Map<number, readonly Check[]>());
 };
 
-// Checks older than a week are dropped every night.
 export const dropOldChecks = async (olderThan: Date) => (await sql`delete from checks where at < ${olderThan}`).count;

@@ -1,6 +1,3 @@
-// Bundles the app into dist/index.js and dist/migrate.js, each one file with its dependencies
-// inside, so the image holds no node_modules and Node starts fast after a sleep. The fonts are
-// copied beside them. The type check is `npm run typecheck`; this only builds.
 import { build } from "esbuild";
 import { copyFile, mkdir } from "node:fs/promises";
 
@@ -14,7 +11,6 @@ await build({
   sourcemap: "linked",
   legalComments: "none",
   logLevel: "warning",
-  // Some dependencies are CommonJS and call require(); an ES module bundle has none of its own.
   banner: { js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);" },
 });
 

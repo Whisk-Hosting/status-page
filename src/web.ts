@@ -1,4 +1,3 @@
-// What every page route shares: who is asking, drawing a page in the layout, and reading forms.
 import type { Context } from "hono";
 import { demoOn, isGuest, withGuest } from "./demo.js";
 import * as store from "./store.js";
@@ -16,7 +15,6 @@ export const render = async (c: Context, title: string, body: Html, opts: { staf
 
 export const notFound = (c: Context) => render(c, "Not found", message("Not found"), { status: 404 });
 
-// Messages shown after a redirect, by key, so no text travels in the address.
 const flashes: Readonly<Record<string, string>> = {
   saved: "Saved.",
   created: "Created.",
@@ -37,6 +35,5 @@ export const posInt = (v: unknown) => {
 };
 export const idParam = (c: Context, name = "id") => posInt(c.req.param(name));
 
-// Form fields that repeat (checkboxes) come back as a string or a list.
 export const many = (v: unknown): readonly string[] => (Array.isArray(v) ? v.map(String) : v === undefined ? [] : [String(v)]);
 export const form = (c: Context) => c.req.parseBody({ all: true }) as Promise<Record<string, unknown>>;

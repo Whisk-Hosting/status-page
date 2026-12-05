@@ -1,6 +1,3 @@
-// Pages anyone may open (routes.public in whisk.yaml): the status page, incidents, history,
-// feeds, JSON, and subscribing. The only writes are subscribe (behind the bot challenge) and the
-// confirm and unsubscribe buttons, which act only for the holder of the emailed token.
 import type { Context, Hono } from "hono";
 import { html } from "hono/html";
 import { demoOn } from "../demo.js";
@@ -14,7 +11,6 @@ import { icon } from "../views/icons.js";
 import { flash, form, idParam, notFound, render, text, who } from "../web.js";
 import { canPost, log, publicUrl } from "../whisk.js";
 
-// Anonymous visitors share one cached copy for a few seconds; staff always see it fresh.
 const cacheFor = (c: Context, seconds: number) => {
   const id = who(c);
   c.header("Cache-Control", id.audience === "anonymous" && !demoOn() ? `public, max-age=${seconds}` : "private, no-store");
@@ -92,8 +88,6 @@ export const publicRoutes = (app: Hono) => {
   app.get("/history", (c) => history(c));
   app.get("/history/:month", (c) => history(c, c.req.param("month")));
 
-  // ----- Subscribing -----
-
   app.get("/subscribe", async (c) => render(c, "Subscribe", subscribePage(await store.settings(), {})));
 
   app.post("/subscribe", async (c) => {
@@ -113,8 +107,6 @@ export const publicRoutes = (app: Hono) => {
     }
   });
 
-  // Confirming and unsubscribing take a button press, not just opening the link, so mail
-  // scanners that open links do not act on them.
   app.get("/subscribe/confirm/:token", async (c) => {
     const sub = await store.subscriberByToken(c.req.param("token"));
     if (!sub) return render(c, "Confirm", tokenPage({ title: "This link has expired", error: "Subscribe again to get a new one." }), { status: 404 });
@@ -138,8 +130,6 @@ export const publicRoutes = (app: Hono) => {
     if (sub) await store.removeSubscriber(sub.id);
     return render(c, "Unsubscribe", tokenPage({ title: "Unsubscribed", done: "You won't get any more emails." }));
   });
-
-  // ----- Feeds, badge and JSON -----
 
   app.get("/feed.atom", async (c) => {
     const p = await loadPage();

@@ -1,6 +1,3 @@
-// Built-in monitoring, the effects: fetch each monitor's address, then write what monitor.ts
-// decided. The monitor function (functions.ts) runs this on a schedule; "Check now" runs it for
-// one component.
 import { lookup as dnsLookup, type LookupAddress } from "node:dns";
 import { get as httpGet } from "node:http";
 import { get as httpsGet } from "node:https";
@@ -19,10 +16,6 @@ const notPublic = () => new Error("Address is not public");
 
 type LookupCallback = (err: NodeJS.ErrnoException | null, address: string | LookupAddress[], family?: number) => void;
 
-// publicLookup is the lookup each connection dials with: every address the name resolves to must
-// be public, on every hop, and the socket connects to the address that was checked, so neither a
-// redirect nor a DNS answer that changes between a check and the call can point the monitor at
-// the app's own network.
 const publicLookup = (hostname: string, options: { all?: boolean }, cb: LookupCallback) =>
   dnsLookup(hostname, { all: true, verbatim: true }, (err, addrs) => {
     if (err) return cb(err, []);
@@ -32,8 +25,6 @@ const publicLookup = (hostname: string, options: { all?: boolean }, cb: LookupCa
 
 type Answer = Readonly<{ status: number; location: string | null; body: string }>;
 
-// get makes one GET through publicLookup and reads at most MAX_BODY characters of the answer when
-// a keyword is wanted.
 const get = (u: URL, readBody: boolean, signal: AbortSignal): Promise<Answer> =>
   new Promise((resolve, reject) => {
     const host = u.hostname.replace(/^\[|\]$/g, "");
@@ -70,7 +61,6 @@ const reason = (err: unknown) => {
   return (e.message ?? String(err)).slice(0, 200);
 };
 
-// probe fetches an address once, following up to five redirects, within ten seconds in all.
 export const probe = async (url: string, keyword: string): Promise<Probe> => {
   const started = performance.now();
   const signal = AbortSignal.timeout(TIMEOUT_MS);
@@ -91,8 +81,6 @@ export const probe = async (url: string, keyword: string): Promise<Probe> => {
   }
 };
 
-// check runs one monitor and writes what changed, holding the monitor's row so a "Check now" and
-// a scheduled run never both open an incident.
 const check = async (m: Monitor, names: ReadonlyMap<number, string>, incidents: readonly Incident[]) => {
   const p = await probe(m.url, m.keyword);
   const now = new Date();
@@ -127,7 +115,6 @@ const check = async (m: Monitor, names: ReadonlyMap<number, string>, incidents: 
   for (const u of announced) await announce(u);
 };
 
-// runChecks checks every monitor that isn't paused, a few at a time, or just one component's.
 export const runChecks = async (only?: number) => {
   const [all, comps, incidents] = await Promise.all([store.monitors(), store.components(), store.incidentsSince(new Date())]);
   const due = all.filter((m) => (only === undefined ? !m.paused : m.component_id === only));

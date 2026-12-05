@@ -1,5 +1,3 @@
-// Writes the sample status page from sample.ts. A first install gets it so there is something to
-// look at; delete or rename anything under Manage.
 import { randomBytes } from "node:crypto";
 import type { Sql, Tx } from "./db.js";
 import { maintenanceState } from "./model.js";
@@ -46,7 +44,6 @@ export const writeSample = async (tx: Tx, now: Date) => {
     await tx`insert into subscribers (email, token, confirmed_at, created_at) values (${email}, ${randomBytes(24).toString("base64url")}, ${s.created}, ${s.created})`;
 };
 
-// seedIfEmpty adds the sample to a brand-new install only. Answers whether it did.
 export const seedIfEmpty = (sql: Sql, now = new Date()) =>
   sql.begin(async (tx) => {
     const [{ n }] = await tx<{ n: number }[]>`select (select count(*) from components) + (select count(*) from incidents) + (select count(*) from component_groups) as n`;

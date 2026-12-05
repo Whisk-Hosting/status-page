@@ -1,9 +1,5 @@
-// Built-in monitoring, the decisions only: what a check found, what the monitor now believes, and
-// what that changes on the page.
 import { duration, type Status } from "./model.js";
 
-// Two failed checks in a row before a component is called down, so one dropped request never
-// opens an incident.
 export const FAILS_TO_ALERT = 2;
 export const TIMEOUT_MS = 10_000;
 export const SLOW_MS = 3000;
@@ -26,13 +22,10 @@ export type Monitor = Readonly<{
 
 export type Check = Readonly<{ at: Date; ok: boolean; ms: number | null; error: string }>;
 
-// What came back from one request: a status code and how long it took, or an error.
 export type Probe = Readonly<{ status: number; ms: number; body: string } | { error: string; ms: number | null }>;
 
 export type Outcome = Readonly<{ state: MonitorState; ms: number | null; error: string }>;
 
-// outcome reads a probe: down when nothing answered, the answer was not 2xx, or the keyword is
-// missing; slow when it answered after slow_ms; up otherwise.
 export const outcome = (p: Probe, m: Pick<Monitor, "keyword" | "slow_ms">): Outcome => {
   if ("error" in p) return { state: "down", ms: p.ms, error: p.error };
   if (p.status < 200 || p.status > 299) return { state: "down", ms: p.ms, error: `HTTP ${p.status}` };
@@ -43,11 +36,8 @@ export const outcome = (p: Probe, m: Pick<Monitor, "keyword" | "slow_ms">): Outc
 const componentStatus: Readonly<Record<MonitorState, Status>> = { up: "operational", slow: "degraded", down: "major" };
 
 export type Effects = Readonly<{
-  // The monitor after this check.
   monitor: Pick<Monitor, "state" | "fails" | "since" | "checked_at" | "incident_id">;
-  // A new status for the component, when the monitor changed its mind.
   status: Status | null;
-  // An incident to open, or the monitor's open incident to resolve.
   open: Readonly<{ title: string; body: string }> | null;
   resolve: Readonly<{ incident_id: number; body: string }> | null;
 }>;
@@ -55,19 +45,13 @@ export type Effects = Readonly<{
 export type Context = Readonly<{
   name: string;
   now: Date;
-  // A maintenance window naming the component is in progress: checks are recorded, nothing changes.
   inMaintenance: boolean;
-  // An open incident (not the monitor's own) already names the component.
   coveredByIncident: boolean;
-  // The monitor's own incident is still open.
   ownIncidentOpen: boolean;
 }>;
 
-// next decides what one check changes. Only a change of mind touches the page, so a status
-// someone sets by hand stays until the monitor next sees something different.
 export const next = (m: Monitor, o: Outcome, ctx: Context): Effects => {
   const fails = o.state === "down" ? m.fails + 1 : 0;
-  // A single failure keeps the last belief until it is confirmed.
   const seen: MonitorState = o.state === "down" && fails < FAILS_TO_ALERT ? m.state : o.state;
   const base = { fails, checked_at: ctx.now, incident_id: m.incident_id };
   if (ctx.inMaintenance || seen === m.state) return { monitor: { ...base, state: m.state, since: m.since }, status: null, open: null, resolve: null };
@@ -87,15 +71,10 @@ export const next = (m: Monitor, o: Outcome, ctx: Context): Effects => {
   return { monitor: { ...monitor, incident_id: resolve ? null : m.incident_id }, status, open: null, resolve };
 };
 
-// ----- Reading the monitor form -----
-
 export type MonitorInput = Readonly<{ url: string; keyword: string; slow_ms: number; open_incidents: boolean; paused: boolean }>;
 
-// The live demo lets visitors check these hosts and no others, so it can't be used to probe the
-// web. They are reserved for examples and always answer.
 export const DEMO_HOSTS: readonly string[] = ["example.com", "example.org"];
 
-// monitorFrom reads the staff form. `onlyHosts`, when set, are the hosts the URL may name.
 export const monitorFrom = (b: Readonly<Record<string, unknown>>, onlyHosts?: readonly string[]): { ok: true; value: MonitorInput } | { ok: false; error: string } => {
   const raw = typeof b.url === "string" ? b.url.trim() : "";
   let u: URL;
@@ -121,11 +100,6 @@ export const monitorFrom = (b: Readonly<Record<string, unknown>>, onlyHosts?: re
   };
 };
 
-// ----- Only the public internet -----
-
-// A monitor fetches whatever address staff give it, so it must never reach the app's own network:
-// loopback, private ranges, link-local (cloud metadata), carrier-grade NAT and the like are
-// refused, by name here and by every address the name resolves to in checks.ts.
 export const publicHost = (host: string): boolean => {
   const h = host.toLowerCase().replace(/^\[|\]$/g, "");
   if (!h || h === "localhost" || h.endsWith(".localhost") || h.endsWith(".internal") || h.endsWith(".local")) return false;
@@ -152,11 +126,8 @@ export const publicAddress = (ip: string): boolean => {
   return !(a === "::" || a === "::1" || /^f[cd]/.test(a) || /^fe[89ab]/.test(a) || a.startsWith("ff") || a.startsWith("64:ff9b:") || a.startsWith("::ffff:"));
 };
 
-// ----- For the staff screens -----
-
 export const monitorLabel: Readonly<Record<MonitorState, string>> = { up: "Up", slow: "Slow", down: "Down" };
 
-// The share of checks that passed, as a percentage with two decimals, or null with none.
 export const checksUptime = (cs: readonly Pick<Check, "ok">[]): number | null =>
   cs.length ? Math.floor((cs.filter((c) => c.ok).length / cs.length) * 10_000) / 100 : null;
 

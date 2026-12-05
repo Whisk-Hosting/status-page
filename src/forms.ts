@@ -1,4 +1,3 @@
-// Reading the staff forms into the changes they ask for. Table-tested in test/forms.test.ts.
 import {
   isStateFor,
   isStatus,
@@ -23,13 +22,11 @@ const fail = (error: string) => ({ ok: false as const, error });
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-// The components checked on the form, kept only when they exist.
 export const pickedComponents = (b: Body, comps: readonly Pick<Component, "id">[]) => {
   const known = new Set(comps.map((c) => c.id));
   return [...new Set(list(b.component).map(Number))].filter((id) => known.has(id)).sort((a, z) => a - z);
 };
 
-// The status chosen for each checked component (status_<id>); resolving sets them all back.
 export const pickedStatuses = (b: Body, ids: readonly number[], resolving: boolean): ReadonlyMap<number, Status> =>
   new Map(ids.map((id) => [id, resolving ? "operational" : isStatus(b[`status_${id}`]) ? (b[`status_${id}`] as Status) : "operational"]));
 
@@ -46,8 +43,6 @@ export type IncidentInput = Readonly<{
   notify: boolean;
 }>;
 
-// A maintenance window from date, start and end fields in the page's time zone. An end time
-// before the start means the next day.
 export const windowFrom = (b: Body, tz: string): Result<{ starts_at: Date; ends_at: Date }> => {
   const date = str(b.date, 10);
   const start = str(b.start, 5);
@@ -104,13 +99,11 @@ export const newUpdate = (b: Body, i: Incident, now: Date): Result<UpdateInput> 
       statuses,
       closes,
       impact: i.kind === "incident" && !closes ? nextImpact(i.impact, chosen) : i.impact,
-      // Starting a window early moves its start to now.
       startsNow: i.kind === "maintenance" && state === "in_progress" && !!i.starts_at && i.starts_at > now,
     },
   };
 };
 
-// The statuses form on the overview: status_<id> for every component, only the ones that changed.
 export const changedStatuses = (b: Body, comps: readonly Pick<Component, "id" | "status">[]): ReadonlyMap<number, Status> =>
   new Map(
     comps.flatMap((c) => {

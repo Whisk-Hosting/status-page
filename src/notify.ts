@@ -1,6 +1,3 @@
-// Telling subscribers. Each email is written down first (the emails table), then sent by the
-// queue in paced batches so a long list never holds up a page and Whisk's limit of 100 a minute
-// is kept. Where no queue runs (a preview, a local run) the batches run in the background.
 import { demoOn } from "./demo.js";
 import { confirmEmail, updateEmail, type Mail } from "./emails.js";
 import { formatWhen, stateLabel } from "./model.js";
@@ -11,18 +8,15 @@ export const BATCH = 40;
 
 const fromHeader = (s: store.Settings) => {
   const name = s.name.replace(/["\\\r\n]/g, "");
-  // The business's own verified address when set; otherwise Whisk's address for this app.
   return s.email_from ? `"${name} status" <${s.email_from}>` : `"${name} status" <status@whisk.page>`;
 };
 
-// deliver sends one message, or records it in the live demo. Throws when Whisk refuses it.
 const deliver = async (s: store.Settings, m: Mail): Promise<"sent" | "demo"> => {
   if (demoOn()) return "demo";
   await whiskApi("/email/send", { to: m.to, subject: m.subject, html: m.html, text: m.text, from: fromHeader(s) });
   return "sent";
 };
 
-// sendConfirmation emails a new subscriber their confirm link straight away.
 export const sendConfirmation = async (sub: store.Subscriber) => {
   const s = await store.settings();
   const m = await confirmEmail(s, { to: sub.email, link: `${publicUrl()}/subscribe/confirm/${sub.token}` });
@@ -36,7 +30,6 @@ export const sendConfirmation = async (sub: store.Subscriber) => {
   }
 };
 
-// queueUpdate writes one email per confirmed subscriber for an update. Answers how many.
 export const queueUpdate = async (updateId: number) => {
   const u = await store.updateById(updateId);
   const i = u && (await store.incidentById(u.incident_id));
@@ -45,8 +38,6 @@ export const queueUpdate = async (updateId: number) => {
   return store.queueUpdateEmails(updateId, `[${s.name}] ${stateLabel[u.state]}: ${i.title}`);
 };
 
-// sendBatch sends up to BATCH pending emails for an update and answers how many it handled. A
-// refused address is marked failed and the rest carry on.
 export const sendBatch = async (updateId: number) => {
   const u = await store.updateById(updateId);
   const i = u && (await store.incidentById(u.incident_id));
@@ -73,7 +64,6 @@ export const sendBatch = async (updateId: number) => {
   return rows.length;
 };
 
-// announce tells subscribers about an update. It never fails the caller: the update is posted.
 export const announce = async (updateId: number) => {
   try {
     if (queueAvailable()) {

@@ -76,7 +76,6 @@ test("impact only grows", () => {
 test("time zones: local dates and wall-clock times", () => {
   assert.equal(localDate(d("2026-10-10T03:00:00Z"), "America/New_York"), "2026-10-09");
   assert.equal(zonedTime("2026-10-10", "00:00", "America/New_York").toISOString(), "2026-10-10T04:00:00.000Z");
-  // Across the end of US daylight saving time (1 November 2026).
   assert.equal(zonedTime("2026-10-31", "12:00", "America/New_York").toISOString(), "2026-10-31T16:00:00.000Z");
   assert.equal(zonedTime("2026-11-02", "12:00", "America/New_York").toISOString(), "2026-11-02T17:00:00.000Z");
   assert.equal(zonedTime("2026-10-10", "14:30", "UTC").toISOString(), "2026-10-10T14:30:00.000Z");

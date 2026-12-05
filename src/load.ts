@@ -1,5 +1,3 @@
-// Gathers what the status page, the feeds and the JSON need in one go, then works everything
-// out with the functions in model.ts.
 import {
   addDays,
   currentState,

@@ -1,6 +1,3 @@
-// The staff screens. The whole of /admin is private (only a signed-in person reaches it) and
-// every route here checks the person is on the business's team; subscribers, settings and keys
-// also need an owner or admin (whisk.ts says who).
 import type { Context, Hono } from "hono";
 import { runChecks } from "../checks.js";
 import { demoOn } from "../demo.js";
@@ -22,7 +19,6 @@ const authorName = (c: Context) => who(c).name || who(c).email || "staff";
 const page = (c: Context) => Math.max(1, Math.min(10_000, posInt(c.req.query("page")) || 1));
 
 export const adminRoutes = (app: Hono) => {
-  // Everyone on the team; anyone else (a customer, a service call) is turned away.
   app.use("/admin/*", async (c, next) => {
     if (!canPost(who(c))) return render(c, "Not allowed", message("This page is for the business's team"), { status: 403 });
     await next();
@@ -37,8 +33,6 @@ export const adminRoutes = (app: Hono) => {
   };
   for (const p of ["/admin/subscribers", "/admin/subscribers/*", "/admin/subscribers.csv", "/admin/settings", "/admin/settings/*", "/admin/keys", "/admin/keys/*"]) app.use(p, adminOnly);
 
-  // ----- Now -----
-
   app.get("/admin", async (c) => {
     const p = await loadPage();
     const counts = await store.subscriberCounts();
@@ -51,8 +45,6 @@ export const adminRoutes = (app: Hono) => {
     if (changes.size) await store.sql.begin((tx) => store.setStatuses(tx, changes));
     return c.redirect("/admin?ok=statuses", 303);
   });
-
-  // ----- Incidents -----
 
   app.get("/admin/incidents", async (c) => {
     const n = page(c);
@@ -157,8 +149,6 @@ export const adminRoutes = (app: Hono) => {
     return c.redirect(`/admin/incidents/${u.incident_id}?ok=saved`, 303);
   });
 
-  // ----- Components -----
-
   const componentsView = async (c: Context, error?: string) => {
     const [groups, comps, monitors, checks, s] = await Promise.all([store.groups(), store.components(), store.monitors(), store.recentChecks(30), store.settings()]);
     const body = componentsPage({
@@ -215,7 +205,6 @@ export const adminRoutes = (app: Hono) => {
     return c.redirect("/admin/components", 303);
   });
 
-  // A component's monitor: the address to check, saved, removed, or checked at once.
   app.post("/admin/components/:id/monitor", async (c) => {
     const comp = await store.componentById(idParam(c));
     if (!comp) return notFound(c);
@@ -264,8 +253,6 @@ export const adminRoutes = (app: Hono) => {
     return c.redirect("/admin/components", 303);
   });
 
-  // ----- Subscribers -----
-
   app.get("/admin/subscribers", async (c) => {
     const n = page(c);
     const [s, counts, list, emails] = await Promise.all([store.settings(), store.subscriberCounts(), store.subscriberList(PAGE + 1, (n - 1) * PAGE), store.recentEmails(12)]);
@@ -286,8 +273,6 @@ export const adminRoutes = (app: Hono) => {
     const body = ["email,confirmed_at", ...rows.map((r) => `"${cell(r.email)}","${r.confirmed_at.toISOString()}"`)].join("\r\n");
     return c.body(`${body}\r\n`, 200, { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="subscribers.csv"' });
   });
-
-  // ----- Settings -----
 
   const zones = Intl.supportedValuesOf("timeZone");
   const settingsView = async (c: Context, extra: { error?: string; newKey?: string } = {}) => {
@@ -320,7 +305,6 @@ export const adminRoutes = (app: Hono) => {
     return c.redirect("/admin/settings?ok=saved", 303);
   });
 
-  // The browser uploads the logo straight to storage; this asks Whisk for the upload form.
   app.post("/admin/settings/logo", async (c) => {
     if (demoOn() || localOnly()) return c.json({ error: { code: "UPLOADS_OFF", message: "Uploads are off here.", fix: "Deploy the app to Whisk." } }, 400);
     const type = c.req.query("type") ?? "";

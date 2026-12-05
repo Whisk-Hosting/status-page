@@ -12,7 +12,6 @@ export type Page = Readonly<{
   id: Identity;
   title: string;
   body: Html;
-  // Staff screens get the staff bar and their own width.
   staff?: boolean;
   demo?: Readonly<{ on: boolean; guest: boolean }>;
   head?: Html;
@@ -20,7 +19,6 @@ export type Page = Readonly<{
 
 const accentOf = (s: Settings) => (isColor(s.accent) ? s.accent : "#4f46e5");
 
-// Text on the accent: white unless the accent is light.
 const onAccent = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.6 ? "#111111" : "#ffffff";
