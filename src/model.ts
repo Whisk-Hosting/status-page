@@ -1,6 +1,6 @@
-// Every decision the status page makes, as pure functions over plain, read-only data: what a
-// component shows, what the banner says, what state a maintenance window is in, and the uptime
-// bars. Nothing here touches the database, the clock or the network; callers pass `now`.
+// Every decision the status page makes, as functions over plain, read-only data: what a component
+// shows, what the banner says, what state a maintenance window is in, and the uptime bars. Nothing
+// here touches the database, the clock or the network; callers pass `now`.
 import { createHash } from "node:crypto";
 
 // ----- Statuses -----

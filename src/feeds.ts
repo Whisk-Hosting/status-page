@@ -1,5 +1,5 @@
 // The machine-readable faces of the page: an Atom feed, a status badge, and JSON in the shape
-// of Atlassian Statuspage's public API so tools that read Statuspage read this too. Pure.
+// of Atlassian Statuspage's public API so tools that read Statuspage read this too.
 import {
   bannerLabel,
   currentState,

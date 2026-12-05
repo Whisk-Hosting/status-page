@@ -1,6 +1,6 @@
 // The sample status page a new install starts with (and the live demo resets to each night): a
 // made-up online ordering business with three months of history, so every screen has something
-// to show. Pure: it plans rows relative to `now`; seed.ts writes them.
+// to show.
 import type { Kind, State, Status } from "./model.js";
 
 export type SampleComponent = Readonly<{ key: string; name: string; description: string; group: string | null }>;

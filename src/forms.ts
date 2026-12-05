@@ -1,5 +1,4 @@
-// Reading the staff forms into the changes they ask for. Pure: a form body in, either the change
-// or a sentence saying what to fix out. Table-tested in test/forms.test.ts.
+// Reading the staff forms into the changes they ask for. Table-tested in test/forms.test.ts.
 import {
   isStateFor,
   isStatus,

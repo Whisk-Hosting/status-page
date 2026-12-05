@@ -1,5 +1,5 @@
 // Built-in monitoring, the decisions only: what a check found, what the monitor now believes, and
-// what that changes on the page. Pure, like model.ts: checks.ts does the fetching and the writing.
+// what that changes on the page.
 import { duration, type Status } from "./model.js";
 
 // Two failed checks in a row before a component is called down, so one dropped request never
